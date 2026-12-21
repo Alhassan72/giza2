@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../database/app_database.dart';
+import '../sync/server_config_sync.dart';
 import 'pdf_actions_helper.dart';
 
 class EvidenceData {
@@ -18,7 +20,15 @@ class EvidenceData {
 
   bool get hasFile => filePath != null && filePath!.trim().isNotEmpty;
 
-  String get fileName => hasFile ? p.basename(filePath!) : '';
+  static String get _baseNamePrefix => 'server://';
+
+  String get fileName {
+    if (!hasFile) return '';
+    if (filePath!.startsWith(_baseNamePrefix)) {
+      return filePath!.substring(_baseNamePrefix.length);
+    }
+    return p.basename(filePath!);
+  }
 
   bool get isImage {
     if (!hasFile) return false;
@@ -78,11 +88,46 @@ class EvidenceHelper {
     return destPath;
   }
 
+  static Future<String> uploadIfNeeded(String rawEvidence) async {
+    final parsed = parse(rawEvidence);
+    if (!parsed.hasFile) return rawEvidence;
+    final path = parsed.filePath!;
+    if (path.startsWith('server://')) return rawEvidence;
+    final file = File(path);
+    if (!await file.exists()) return rawEvidence;
+    try {
+      final api = await ServerConfigSync(AppDatabase.instance).getApiClient();
+      final storedName = await api.uploadFile(path);
+      if (storedName != null && storedName.isNotEmpty) {
+        return encode(text: parsed.text, filePath: 'server://$storedName');
+      }
+    } catch (_) {}
+    return rawEvidence;
+  }
+
   static Future<void> openAttachment(
     BuildContext context,
     String filePath,
   ) async {
-    final file = File(filePath);
+    String resolvedPath = filePath;
+    if (filePath.startsWith('server://')) {
+      final remoteName = filePath.substring('server://'.length);
+      final dir = await getApplicationSupportDirectory();
+      final cacheDir = Directory(p.join(dir.path, 'evidence_cache'));
+      if (!await cacheDir.exists()) await cacheDir.create(recursive: true);
+      final cachedFile = File(p.join(cacheDir.path, remoteName));
+      if (!await cachedFile.exists()) {
+        final api =
+            await ServerConfigSync(AppDatabase.instance).getApiClient();
+        final bytes = await api.downloadFileBytes(remoteName);
+        if (bytes != null) {
+          await cachedFile.writeAsBytes(bytes, flush: true);
+        }
+      }
+      resolvedPath = cachedFile.path;
+    }
+
+    final file = File(resolvedPath);
     if (!await file.exists()) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -95,7 +140,7 @@ class EvidenceHelper {
       return;
     }
 
-    final data = EvidenceData(text: '', filePath: filePath);
+    final data = EvidenceData(text: '', filePath: resolvedPath);
     if (data.isImage && context.mounted) {
       await showDialog<void>(
         context: context,
@@ -147,11 +192,11 @@ class EvidenceHelper {
     }
 
     if (Platform.isWindows) {
-      await Process.run('cmd', ['/c', 'start', '', filePath]);
+      await Process.run('cmd', ['/c', 'start', '', resolvedPath]);
     } else if (Platform.isMacOS) {
-      await Process.run('open', [filePath]);
+      await Process.run('open', [resolvedPath]);
     } else {
-      await Process.run('xdg-open', [filePath]);
+      await Process.run('xdg-open', [resolvedPath]);
     }
   }
 }

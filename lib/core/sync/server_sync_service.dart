@@ -28,14 +28,18 @@ class ServerSyncService {
   Future<void> syncPendingAudits() => _auditSync.syncPendingAudits();
   Future<Map<int, LockedProcessInfo>> getLockedProcessesForCurrentCycle({
     String? targetYear,
-  }) =>
-      _auditSync.getLockedProcessesForCurrentCycle(targetYear: targetYear);
+  }) => _auditSync.getLockedProcessesForCurrentCycle(targetYear: targetYear);
   Future<List<ServerAuditSummary>> loadAllAuditsForManager() =>
       _auditSync.loadAllAuditsForManager();
   Future<void> pushCorrectiveActionToServer(CorrectiveActionModel car) =>
       _auditSync.pushCorrectiveActionToServer(car);
-  Future<List<CorrectiveActionModel>> loadAllCorrectiveActionsFromServer() =>
-      _auditSync.loadAllCorrectiveActionsFromServer();
+  Future<String?> fetchNextCorrectiveActionNumber() =>
+      _auditSync.fetchNextCorrectiveActionNumber();
+  Future<List<CorrectiveActionModel>> loadAllCorrectiveActionsFromServer({
+    String? requesterUsername,
+  }) => _auditSync.loadAllCorrectiveActionsFromServer(
+    requesterUsername: requesterUsername,
+  );
   Future<List<AuditModel>> loadAllSavedAuditsMerged() =>
       _auditSync.loadAllSavedAuditsMerged();
   Future<int?> ensureAuditInLocalDb(AuditModel audit) =>

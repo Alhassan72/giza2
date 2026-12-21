@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../sync/server_sync_service.dart';
@@ -24,7 +23,7 @@ class ServerSettingsDialog extends StatefulWidget {
 }
 
 class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
-  final _pathCtrl = TextEditingController();
+  final _urlCtrl = TextEditingController();
   bool _loading = true;
   bool _busy = false;
   String? _statusMessage;
@@ -37,25 +36,18 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
   }
 
   Future<void> _loadCurrent() async {
-    final path = await widget.syncService.getServerPath();
+    final url = await widget.syncService.getServerPath();
     if (!mounted) return;
     setState(() {
-      _pathCtrl.text = path;
+      _urlCtrl.text = url;
       _loading = false;
     });
   }
 
   @override
   void dispose() {
-    _pathCtrl.dispose();
+    _urlCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickFolder() async {
-    final dir = await getDirectoryPath(confirmButtonText: 'اختيار المجلد');
-    if (dir != null && mounted) {
-      _pathCtrl.text = dir;
-    }
   }
 
   Future<void> _saveAndSync() async {
@@ -63,19 +55,20 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
       _busy = true;
       _statusMessage = null;
     });
-    final path = _pathCtrl.text.trim();
-    if (path.isEmpty) {
+    final url = _urlCtrl.text.trim();
+    if (url.isEmpty) {
       setState(() {
         _busy = false;
         _isError = true;
-        _statusMessage = 'يرجى إدخال مسار المجلد المشترك';
+        _statusMessage =
+            'يرجى إدخال عنوان السيرفر (مثال: http://192.168.1.10:8080)';
       });
       return;
     }
 
-    await widget.syncService.setServerPath(path);
-    final ok = await widget.syncService.testConnection(path);
+    final ok = await widget.syncService.testConnection(url);
     if (ok) {
+      await widget.syncService.setServerPath(url);
       await widget.syncService.syncPendingAudits();
       await widget.syncService.pullConfigFromServer();
     }
@@ -83,16 +76,14 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
     setState(() {
       _busy = false;
       _isError = !ok;
-      _statusMessage = ok
-          ? 'تم الاتصال بمجلد السيرفر ومزامنة البيانات بنجاح'
-          : 'تعذر الوصول للمسار المحدد. تأكد من الاتصال بالشبكة أو صلاحيات المجلد.';
+      _statusMessage = ok ? 'تم الاتصال بسيرفر الشركة ومزامنة البيانات بنجاح' : 'تعذر الاتصال بالسيرفر. تأكد من تشغيل giza_server.exe ومن عنوان IP والبورت.';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('إعدادات مسار السيرفر والمزامنة'),
+      title: const Text('إعدادات الاتصال بالسيرفر (API)'),
       content: SizedBox(
         width: 520,
         child: _loading
@@ -105,30 +96,23 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'حدد مسار المجلد المشترك على السيرفر (مثال: \\\\Server\\GizaAudits أو مجلد محلي للتجربة):',
-                    style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                    'أدخل عنوان الـ IP والبورت الخاص بسيرفر الشركة (مثال للتجربة على نفس الجهاز: http://127.0.0.1:8080 أو على الشبكة: http://192.168.1.10:8080):',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _pathCtrl,
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontSize: 13),
-                          decoration: const InputDecoration(
-                            labelText: 'مسار السيرفر',
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _pickFolder,
-                        icon: const Icon(Icons.folder_open, size: 18),
-                        label: const Text('استعراض'),
-                      ),
-                    ],
+                  TextField(
+                    controller: _urlCtrl,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 13.5),
+                    decoration: const InputDecoration(
+                      labelText: 'عنوان السيرفر (URL)',
+                      hintText: 'http://192.168.1.10:8080',
+                      prefixIcon: Icon(Icons.dns_outlined, size: 19),
+                      isDense: true,
+                    ),
                   ),
                   if (_statusMessage != null) ...[
                     const SizedBox(height: 12),
@@ -172,7 +156,7 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
                   ),
                 )
               : const Icon(Icons.sync, size: 18),
-          label: const Text('حفظ ومزامنة الآن'),
+          label: const Text('حفظ واختبار الاتصال'),
         ),
       ],
     );

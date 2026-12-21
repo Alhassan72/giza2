@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import '../../../../core/database/app_database.dart';
 import '../../../../core/sync/server_sync_service.dart';
 import '../../domain/entities/corrective_action_entity.dart';
@@ -29,34 +31,99 @@ class CorrectiveActionLocalDataSourceImpl
 
   const CorrectiveActionLocalDataSourceImpl(this.database, [this.syncService]);
 
+  int _compareRequestNumbers(String a, String b) {
+    final ai = int.tryParse(a);
+    final bi = int.tryParse(b);
+    if (ai != null && bi != null) return bi.compareTo(ai);
+    return b.compareTo(a);
+  }
+
+  Future<void> _importServerRequests(
+    Database db,
+    List<CorrectiveActionModel> serverList,
+  ) async {
+    for (final car in serverList) {
+      final reqNum = car.requestNumber.trim();
+      if (reqNum.isEmpty) continue;
+
+      int? localAuditId;
+      final auditNo = car.sourceInternalAuditNo.trim();
+      if (auditNo.isNotEmpty) {
+        final auditRows = await db.query(
+          'audits',
+          columns: ['id'],
+          where: 'audit_number = ?',
+          whereArgs: [auditNo],
+          limit: 1,
+        );
+        if (auditRows.isNotEmpty) {
+          localAuditId = auditRows.first['id'] as int;
+        }
+      }
+
+      final existing = await db.query(
+        'corrective_actions',
+        columns: ['id', 'updated_at', 'audit_id'],
+        where: 'request_number = ?',
+        whereArgs: [reqNum],
+        limit: 1,
+      );
+
+      final map = car.toMap()..remove('id');
+      if (localAuditId != null) {
+        map['audit_id'] = localAuditId;
+      } else if (existing.isNotEmpty) {
+        map['audit_id'] = existing.first['audit_id'];
+      } else {
+        map['audit_id'] = null;
+      }
+
+      if (existing.isEmpty) {
+        await db.insert('corrective_actions', map);
+        continue;
+      }
+
+      final localUpdated = (existing.first['updated_at'] as String?) ?? '';
+      if (car.updatedAt.compareTo(localUpdated) >= 0) {
+        await db.update(
+          'corrective_actions',
+          map,
+          where: 'id = ?',
+          whereArgs: [existing.first['id']],
+        );
+      }
+    }
+  }
+
   @override
   Future<List<CorrectiveActionModel>> getAllRequests({
     String? requesterUsername,
     bool isManager = false,
   }) async {
     final db = await database.database;
-    if (isManager) {
-      final localRows = await db.query('corrective_actions', orderBy: 'id DESC');
-      final localList = localRows.map(CorrectiveActionModel.fromMap).toList();
-      final serverList =
-          await syncService?.loadAllCorrectiveActionsFromServer() ?? const [];
-      final byNum = <String, CorrectiveActionModel>{
-        for (final c in localList) c.requestNumber: c,
-        for (final c in serverList) c.requestNumber: c,
-      };
-      return byNum.values.toList()
-        ..sort((a, b) => b.requestNumber.compareTo(a.requestNumber));
+    final serverList =
+        await syncService?.loadAllCorrectiveActionsFromServer(
+          requesterUsername: isManager ? null : requesterUsername,
+        ) ??
+        const <CorrectiveActionModel>[];
+    if (serverList.isNotEmpty) {
+      await _importServerRequests(db, serverList);
     }
 
-    final rows = requesterUsername != null && requesterUsername.isNotEmpty
-        ? await db.query(
+    final rows =
+        isManager || requesterUsername == null || requesterUsername.isEmpty
+        ? await db.query('corrective_actions', orderBy: 'id DESC')
+        : await db.query(
             'corrective_actions',
             where: 'requester_username = ?',
             whereArgs: [requesterUsername],
             orderBy: 'id DESC',
-          )
-        : await db.query('corrective_actions', orderBy: 'id DESC');
-    return rows.map(CorrectiveActionModel.fromMap).toList();
+          );
+    final list = rows.map(CorrectiveActionModel.fromMap).toList();
+    list.sort(
+      (a, b) => _compareRequestNumbers(a.requestNumber, b.requestNumber),
+    );
+    return list;
   }
 
   @override
@@ -68,10 +135,17 @@ class CorrectiveActionLocalDataSourceImpl
     String? initialDescription,
   }) async {
     final db = await database.database;
-    final countRows = await db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM corrective_actions',
-    );
-    final seq = ((countRows.first['cnt'] as int?) ?? 0) + 1001;
+    final serverNext = await syncService?.fetchNextCorrectiveActionNumber();
+    String seq;
+    if (serverNext != null && serverNext.trim().isNotEmpty) {
+      seq = serverNext.trim();
+    } else {
+      final maxRows = await db.rawQuery(
+        "SELECT MAX(CAST(request_number AS INTEGER)) AS max_num FROM corrective_actions WHERE request_number GLOB '[0-9]*'",
+      );
+      final maxNum = (maxRows.first['max_num'] as int?) ?? 0;
+      seq = '${maxNum >= 1001 ? maxNum + 1 : 1001}';
+    }
     final now = DateTime.now();
     final today =
         '${now.year}/${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
@@ -79,7 +153,7 @@ class CorrectiveActionLocalDataSourceImpl
 
     final draft = CorrectiveActionModel(
       auditId: auditId,
-      requestNumber: '$seq',
+      requestNumber: seq,
       requestDate: today,
       sourceInternalAudit: auditId != null,
       sourceInternalAuditNo: auditNumber ?? '',
@@ -92,9 +166,7 @@ class CorrectiveActionLocalDataSourceImpl
 
     final id = await db.insert('corrective_actions', draft.toMap());
     final saved = CorrectiveActionModel.fromEntity(draft.copyWith(id: id));
-    if (syncService != null) {
-      unawaited(syncService!.pushCorrectiveActionToServer(saved));
-    }
+    _schedulePush(saved);
     return saved;
   }
 
@@ -111,27 +183,35 @@ class CorrectiveActionLocalDataSourceImpl
     if (model.id == null) {
       final id = await db.insert('corrective_actions', model.toMap());
       final saved = CorrectiveActionModel.fromEntity(model.copyWith(id: id));
-      if (syncService != null) {
-        unawaited(syncService!.pushCorrectiveActionToServer(saved));
-        if (saved.auditId != null) {
-          unawaited(syncService!.pushAuditToServer(saved.auditId!));
-        }
-      }
+      _schedulePush(saved);
       return saved;
     }
 
-    await db.update(
+    final changed = await db.update(
       'corrective_actions',
       model.toMap(),
       where: 'id = ?',
       whereArgs: [model.id],
     );
-    if (syncService != null) {
-      unawaited(syncService!.pushCorrectiveActionToServer(model));
-      if (model.auditId != null) {
-        unawaited(syncService!.pushAuditToServer(model.auditId!));
-      }
+    if (changed == 0) {
+      final map = model.toMap()..remove('id');
+      final id = await db.insert('corrective_actions', map);
+      final saved = CorrectiveActionModel.fromEntity(model.copyWith(id: id));
+      _schedulePush(saved);
+      return saved;
     }
+    _schedulePush(model);
     return model;
+  }
+
+  void _schedulePush(CorrectiveActionModel saved) {
+    final sync = syncService;
+    if (sync == null) return;
+    unawaited(() async {
+      if (saved.auditId != null) {
+        await sync.pushAuditToServer(saved.auditId!);
+      }
+      await sync.pushCorrectiveActionToServer(saved);
+    }());
   }
 }

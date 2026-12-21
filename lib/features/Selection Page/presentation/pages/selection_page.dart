@@ -8,6 +8,7 @@ import '../../../../core/utils/audit_navigation_helper.dart';
 import '../../../../core/widgets/app_sidebar.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/notifications_view.dart';
+import '../../../../core/widgets/server_settings_dialog.dart';
 import '../../../Audit_Report/domain/usecases/load_or_init_audit_report_usecase.dart';
 import '../../../Audit_Report/domain/usecases/save_audit_report_usecase.dart';
 import '../../../Corrective_Action/domain/usecases/create_corrective_action_usecase.dart';
@@ -193,6 +194,13 @@ class _SelectionPageState extends State<SelectionPage> {
             setState(() => _activeSection = section);
             if (section == SidebarSection.myAudits) _loadSavedAudits();
             _loadUnreadCount();
+          },
+          onOpenServerSettings: () {
+            Navigator.of(context).pop();
+            ServerSettingsDialog.show(
+              context,
+              syncService: widget.syncService,
+            );
           },
           onLogout: widget.onLogout,
         ),
