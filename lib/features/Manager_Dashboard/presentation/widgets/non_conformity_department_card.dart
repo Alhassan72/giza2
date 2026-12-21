@@ -43,28 +43,34 @@ class NonConformityDepartmentCard extends StatelessWidget {
             size: 20,
           ),
         ),
-        title: Text(
-          departmentName,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 15.5,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.dangerRed.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '$total عدم توافق',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.dangerRed,
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                departmentName,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15.5,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
-          ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.dangerRed.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$total عدم توافق',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.dangerRed,
+                ),
+              ),
+            ),
+          ],
         ),
         children: [
           for (final entry in processes.entries)
@@ -103,46 +109,41 @@ class _ProcessSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          initiallyExpanded: true,
+          backgroundColor: AppColors.background,
+          collapsedBackgroundColor: AppColors.background,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          title: Row(
+            children: [
+              const Icon(
+                Icons.settings_suggest_outlined,
+                size: 18,
+                color: AppColors.primaryMaroon,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  processName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppColors.primaryMaroon,
+                  ),
+                ),
+              ),
+              Text(
+                '${items.length} بنود غير مطابقة',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.dangerRed,
+                ),
+              ),
+            ],
+          ),
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.settings_suggest_outlined,
-                        size: 18,
-                        color: AppColors.primaryMaroon,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        processName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: AppColors.primaryMaroon,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${items.length} بنود غير مطابقة',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.dangerRed,
-                    ),
-                  ),
-                ],
-              ),
-            ),
             for (final item in items) _buildItemRow(context, item),
           ],
         ),

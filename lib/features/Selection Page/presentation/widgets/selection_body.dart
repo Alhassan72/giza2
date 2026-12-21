@@ -12,24 +12,6 @@ class SelectionBody extends StatelessWidget {
 
   const SelectionBody({super.key, required this.onStartAudit});
 
-  Future<void> _pickPlannedDate(
-    BuildContext context,
-    SelectionLoaded state,
-  ) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-      locale: const Locale('ar'),
-    );
-    if (picked != null && context.mounted) {
-      final formatted =
-          '${picked.year}/${picked.month.toString().padLeft(2, '0')}/${picked.day.toString().padLeft(2, '0')}';
-      context.read<SelectionCubit>().updatePlannedDate(formatted);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SelectionCubit, SelectionState>(
@@ -50,10 +32,7 @@ class SelectionBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SelectionHeader(
-                    plannedDate: loaded.plannedDate,
-                    onPickDate: () => _pickPlannedDate(context, loaded),
-                  ),
+                  const _SelectionHeader(),
                   const SizedBox(height: 20),
                   SelectionDepartmentsSection(state: loaded),
                   const SizedBox(height: 20),
@@ -72,73 +51,28 @@ class SelectionBody extends StatelessWidget {
 }
 
 class _SelectionHeader extends StatelessWidget {
-  final String plannedDate;
-  final VoidCallback onPickDate;
-
-  const _SelectionHeader({
-    required this.plannedDate,
-    required this.onPickDate,
-  });
+  const _SelectionHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 12,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'لوحة المراجع  ‹  بدء مراجعة جديدة',
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.primaryMaroon,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'اختيار الإدارة والعملية',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: const [
+        Text(
+          'لوحة المراجع  ‹  بدء مراجعة جديدة',
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.primaryMaroon,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        InkWell(
-          onTap: onPickDate,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 16,
-                  color: AppColors.goldAccent,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'التاريخ المخطط: $plannedDate',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
+        SizedBox(height: 4),
+        Text(
+          'اختيار الإدارة والعملية',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
           ),
         ),
       ],

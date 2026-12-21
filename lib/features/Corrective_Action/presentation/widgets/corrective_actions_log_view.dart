@@ -17,7 +17,7 @@ import '../cubit/corrective_actions_log_state.dart';
 import '../pages/corrective_action_page.dart';
 import 'corrective_action_header_card.dart';
 import 'corrective_actions_log_filters.dart';
-import 'corrective_actions_log_table.dart';
+import 'grouped_corrective_actions_list.dart';
 
 class CorrectiveActionsLogView extends StatelessWidget {
   final UserEntity user;
@@ -119,7 +119,7 @@ class CorrectiveActionsLogView extends StatelessWidget {
                           statusFilter: loaded.statusFilter,
                         ),
                         const SizedBox(height: 16),
-                        CorrectiveActionsLogTable(
+                        GroupedCorrectiveActionsList(
                           requests: filtered,
                           onOpenRequest: (r) => _openForm(context, existing: r),
                         ),

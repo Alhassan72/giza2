@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/strings/app_strings.dart';
 import '../../../../core/sync/server_sync_models.dart';
 import '../../../../core/utils/app_theme.dart';
 import '../../../../core/utils/responsive_helper.dart';
@@ -95,35 +94,27 @@ class ProcessGrid extends StatelessWidget {
                                             : AppColors.textPrimary,
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isLocked
-                                        ? AppColors.dangerRed.withValues(
-                                            alpha: 0.1,
-                                          )
-                                        : AppColors.goldBadgeBg,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    isLocked
-                                        ? 'مقفولة (${lockInfo.status})'
-                                        : AppStrings.formCode,
-                                    textDirection: isLocked
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: isLocked
-                                          ? AppColors.dangerRed
-                                          : AppColors.goldBadgeText,
+                                if (isLocked)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.dangerRed.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'مقفولة (${lockInfo.status})',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.dangerRed,
+                                      ),
                                     ),
                                   ),
-                                ),
                               ],
                             ),
                             const SizedBox(height: 6),
